@@ -1,3 +1,4 @@
+-- insert mock data 
 BEGIN;
 
 TRUNCATE TABLE

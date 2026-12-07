@@ -1,3 +1,3 @@
 --SELECT * FROM budget; 
 
-SELECT * FROM users;
+SELECT * FROM budget WHERE budget_id = %s

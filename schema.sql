@@ -25,3 +25,6 @@ CREATE TABLE transactions(
     transaction_time TIMESTAMP
 );
 
+-- ensures one budget per month 
+ALTER TABLE budget
+    ADD CONSTRAINT budget_user_period_key UNIQUE (user_id, month, year);
