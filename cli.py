@@ -52,11 +52,13 @@ def budget(user_id):
 if __name__ == "__main__":
 
     user_id, account_id = login()
-    merchant = findMerchantTransactions()
     spending = monthlyExpense(user_id, account_id)
-    user_budget = budget(user_id)
-
     print("Monthly Spendings: ", spending)
+
+    
+    user_budget = budget(user_id)
     print("Budget: ", user_budget)
+
+    merchant = findMerchantTransactions()
     print("Amount spent:", merchant[0], "\nDescription: ", merchant[1])
     
