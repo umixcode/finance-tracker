@@ -50,8 +50,6 @@ pip install "psycopg[binary]"
 
 ## Repository layout
 
-Adjust this list if your folders differ.
-
 ```
 .
 ├── README.md
@@ -65,11 +63,11 @@ Adjust this list if your folders differ.
 │   └── view-all.sql
 └── sql/
     ├── schema.sql
-    ├── insert_data.sql
+    ├── insert_data.sql     # Inserts mock data
     ├── create-b-index.sql
     ├── create-hash-index.sql
-    ├── no_b_tree.sql      # EXPLAIN ANALYZE for the monthly query
-    └── no_hash.sql        # EXPLAIN ANALYZE for the merchant query
+    ├── no_b_tree.sql      # EXPLAIN ANALYZE for the monthly query (documentation purposes)
+    └── no_hash.sql        # EXPLAIN ANALYZE for the merchant query (documentation purposes)
 ```
 
 ## Database setup
@@ -191,9 +189,6 @@ pg_ctl -D ~/pg/replica_db promote -w
 
 The recovery time was measured from the failure until the first successful write on the promoted replica. The no-replica case was measured from restarting the primary until the first successful connection.
 
-## Team member responsibilities
-
-Individual project. Umar was responsible for all parts: schema design, SQL implementation, indexing experiments, replication setup, the command-line program, the report and the presentation.
 
 ## Future enhancements
 
@@ -204,6 +199,3 @@ Individual project. Umar was responsible for all parts: schema design, SQL imple
 - Add concurrency tests across isolation levels
 - Add views, functions and additional constraints (for example, one budget per user per month)
 
-## Project report
-
-The full report is in this repository: `CS157B_Project_Personal_Finance_Tracker.pdf`.
