@@ -19,6 +19,17 @@ def query(sql, params=()):
         return conn.execute(sql, params).fetchall()
 
 
+def set_budget(user_id, amount):
+    month, year = date.today().strftime("%B"), date.today().year
+    with psycopg.connect(**DB) as conn:
+        cur = conn.execute("""UPDATE budget SET budget_balance=%s
+                              WHERE user_id=%s AND month=%s AND year=%s""",
+                           (amount, user_id, month, year))
+        if cur.rowcount == 0:
+            conn.execute("""INSERT INTO budget (user_id, budget_balance, month, year)
+                            VALUES (%s, %s, %s, %s)""", (user_id, amount, month, year))
+
+
 def get_data(user_id, merchant=None):
     users = query("SELECT user_id, username FROM users ORDER BY user_id")
     if user_id is None and users:
@@ -27,12 +38,15 @@ def get_data(user_id, merchant=None):
 
     total = query("""SELECT COALESCE(SUM(t.amount),0) FROM transactions t
                      JOIN account a USING(account_id) WHERE a.user_id=%s""", (user_id,))[0][0]
-    budget = query("""SELECT COALESCE(SUM(budget_balance),0) FROM budget
-                      WHERE user_id=%s AND month=%s AND year=%s""", (user_id, month, year))[0][0]
-    spent = query("""SELECT COALESCE(SUM(t.amount),0) FROM transactions t
-                     JOIN account a USING(account_id)
-                     WHERE a.user_id=%s
-                       AND date_trunc('month', t.transaction_time) = date_trunc('month', CURRENT_DATE)""",
+    rows = query("""SELECT budget_balance FROM budget
+                    WHERE user_id=%s AND month=%s AND year=%s LIMIT 1""", (user_id, month, year))
+    budget = float(rows[0][0]) if rows and rows[0][0] is not None else None  # None = no budget set
+    spent = query("""SELECT COALESCE (SUM(t.amount), 0) -- Adds monthly amount or returns 0
+                     FROM transactions t
+                     JOIN account a ON t.account_id = a.account_id
+                     WHERE a.user_id = %s
+                     AND t.transaction_time >= date_trunc('month', CURRENT_TIMESTAMP)
+                     AND t.transaction_time < CURRENT_TIMESTAMP""",
                   (user_id,))[0][0]
     merchants = [r[0] for r in query("""SELECT DISTINCT t.merchant FROM transactions t
                    JOIN account a USING(account_id)
@@ -44,7 +58,7 @@ def get_data(user_id, merchant=None):
     return {
         "users": [{"id": u[0], "name": u[1]} for u in users],
         "user_id": user_id, "merchants": merchants, "merchant": merchant, "month": f"{month} {year}",
-        "total": float(total), "budget": float(budget), "spent": float(spent),
+        "total": float(total), "budget": budget, "spent": float(spent),
         "transactions": [{"description": r[0], "merchant": r[1], "amount": float(r[2] or 0),
                           "time": r[3].strftime("%b %d, %Y %I:%M %p")} for r in txs],
     }
@@ -68,6 +82,10 @@ th{color:#777;font-weight:500;font-size:13px}td.r,th.r{text-align:right}
  <div class=card><small id=blabel>Monthly budget</small><b id=budget></b></div>
  <div class=card><small>Monthly spending</small><b id=spent></b></div>
 </div>
+<form id=bform style="margin-bottom:20px">
+ <input id=bamount type=number min=0 step=0.01 placeholder="Set monthly budget" required>
+ <button>Save budget</button>
+</form>
 <h3>Transactions <select id=merchant></select></h3>
 <table><thead><tr><th>Description</th><th>Merchant</th><th>Time</th><th class=r>Amount</th></tr></thead><tbody id=rows></tbody></table>
 <script>
@@ -77,12 +95,16 @@ async function load(uid,m){
   const d=await (await fetch('/api?'+q)).json();
   $('merchant').innerHTML='<option value="">All merchants</option>'+d.merchants.map(x=>`<option ${x==d.merchant?'selected':''}>${x}</option>`).join('');
   $('user').innerHTML=d.users.map(u=>`<option value=${u.id} ${u.id==d.user_id?'selected':''}>${u.name}</option>`).join('');
-  $('total').textContent=money(d.total); $('budget').textContent=money(d.budget);
+  $('total').textContent=money(d.total); $('budget').textContent=d.budget===null?'Not set':money(d.budget);
   $('blabel').textContent='Monthly budget ('+d.month+')';
-  $('spent').textContent=money(d.spent); $('spent').className=d.spent>d.budget?'over':'';
+  $('spent').textContent=money(d.spent); $('spent').className=(d.budget!==null&&d.spent>d.budget)?'over':'';
   $('rows').innerHTML=d.transactions.map(t=>`<tr><td>${t.description}</td><td>${t.merchant}</td><td>${t.time}</td><td class=r>${money(t.amount)}</td></tr>`).join('');
 }
 $('user').onchange=e=>load(e.target.value);
+$('bform').onsubmit=async e=>{e.preventDefault();
+  await fetch('/budget',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({user:$('user').value,amount:$('bamount').value})});
+  $('bamount').value=''; load($('user').value,$('merchant').value);};
 $('merchant').onchange=e=>load($('user').value,e.target.value); load();
 </script>"""
 
@@ -101,6 +123,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self):
+        if urlparse(self.path).path != "/budget":
+            self.send_response(404); self.end_headers(); return
+        data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+        try:
+            amount = float(data["amount"])
+            if amount < 0:
+                raise ValueError
+            set_budget(int(data["user"]), amount)
+            self.send_response(200)
+        except (KeyError, ValueError):
+            self.send_response(400)
+        self.end_headers()
 
 
 if __name__ == "__main__":
