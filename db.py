@@ -1,7 +1,5 @@
 import os
 from datetime import date
-#from http.server import BaseHTTPRequestHandler, HTTPServer
-#from urllib.parse import parse_qs, urlparse
 from pathlib import Path
 import psycopg
 

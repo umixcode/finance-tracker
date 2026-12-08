@@ -1,3 +1,4 @@
+-- This query is used for documentation purposes
 EXPLAIN ANALYZE
 SELECT COALESCE(SUM(t.amount), 0)
 FROM transactions t
